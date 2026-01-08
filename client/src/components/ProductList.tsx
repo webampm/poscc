@@ -1,8 +1,30 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ProductCard } from './ProductCard';
 import { productsApi } from '../api/api';
 import { Product, useStore } from '../store/useStore';
+
+// Constants for virtualization configuration
+const PRODUCTS_PER_ROW = 4;
+const ESTIMATED_ROW_HEIGHT = 320;
+const OVERSCAN_ROWS = 5;
+const CONTAINER_HEIGHT = 'calc(100vh - 200px)';
+
+// Helper function to get products for a specific row
+const getRowProducts = (
+  products: Product[],
+  rowIndex: number,
+  productsPerRow: number
+): Product[] => {
+  const startIndex = rowIndex * productsPerRow;
+  const endIndex = startIndex + productsPerRow;
+  return products.slice(startIndex, endIndex);
+};
+
+// Helper function to calculate total rows needed
+const calculateTotalRows = (totalProducts: number, productsPerRow: number): number => {
+  return Math.ceil(totalProducts / productsPerRow);
+};
 
 export const ProductList: React.FC = () => {
   const [allProducts, setAllProducts] = useState<Product[]>([]);
@@ -36,11 +58,12 @@ export const ProductList: React.FC = () => {
   }, [currentCategory, searchQuery]);
 
   // Virtual scrolling setup
+  const totalRows = calculateTotalRows(allProducts.length, PRODUCTS_PER_ROW);
   const rowVirtualizer = useVirtualizer({
-    count: Math.ceil(allProducts.length / 4), // 4 items per row
+    count: totalRows,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => 320, // Estimated row height
-    overscan: 5, // Render 5 extra rows for smooth scrolling
+    estimateSize: () => ESTIMATED_ROW_HEIGHT,
+    overscan: OVERSCAN_ROWS,
   });
 
   const handleProductClick = (product: Product) => {
@@ -64,7 +87,7 @@ export const ProductList: React.FC = () => {
       <div
         ref={parentRef}
         className="flex-1 overflow-auto"
-        style={{ height: 'calc(100vh - 200px)' }}
+        style={{ height: CONTAINER_HEIGHT }}
       >
         <div
           style={{
@@ -74,8 +97,11 @@ export const ProductList: React.FC = () => {
           }}
         >
           {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-            const startIndex = virtualRow.index * 4;
-            const rowProducts = allProducts.slice(startIndex, startIndex + 4);
+            const rowProducts = getRowProducts(
+              allProducts,
+              virtualRow.index,
+              PRODUCTS_PER_ROW
+            );
 
             return (
               <div
